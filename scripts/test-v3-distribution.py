@@ -6,6 +6,7 @@ import hashlib
 import pathlib
 import plistlib
 import pwd
+import re
 import shutil
 import subprocess
 import sys
@@ -145,6 +146,32 @@ class DistributionTests(unittest.TestCase):
         cask.write_text(self.success(self.cask()))
         result = subprocess.run(["ruby", "-c", str(cask)], capture_output=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr.decode())
+
+    def test_release_retry_guards_are_scoped_to_the_publishing_attempt(self):
+        workflow = (ROOT / ".github/workflows/release.yml").read_text()
+
+        # Inspect each job separately: the same attempt check protects two jobs.
+        def ordered(job, *markers):
+            _, found, body = workflow.partition(f"\n  {job}:\n")
+            self.assertTrue(found, f"missing job: {job}")
+            body = re.split(r"^  [\w-]+:", body, maxsplit=1, flags=re.MULTILINE)[0]
+            for marker in markers:
+                _, found, body = body.partition(marker)
+                self.assertTrue(found, f"{job}: missing or out of order: {marker}")
+
+        ordered("publish", 'run_attempt: ${{ steps.publish.outputs.run_attempt }}',
+                'id: publish', 'release_tags="$(gh api --paginate', '.[].tag_name',
+                'if grep -Fxq -- "$GITHUB_REF_NAME" <<< "$release_tags"; then',
+                'exit 1', 'gh release create', 'gh release edit "$GITHUB_REF_NAME" --draft=false',
+                'echo "run_attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"')
+        ordered("public-url-smoke", 'PUBLISH_ATTEMPT: ${{ needs.publish.outputs.run_attempt }}',
+                'if [[ "$PUBLISH_ATTEMPT" != "$GITHUB_RUN_ATTEMPT" ]]; then',
+                'exit 1', 'gh release download')
+        same_attempt = "needs.publish.outputs.run_attempt == github.run_attempt"
+        ordered("homebrew-tap", "if: ${{ " + same_attempt + " }}", "steps:")
+        ordered("withdraw-on-public-smoke-failure", "if: ${{ always()",
+                "needs.publish.result == 'success' && ", same_attempt,
+                " && needs.public-url-smoke.result != 'success'", "steps:")
 
     def test_release_preserves_signed_pkg_gates_and_ships_cask(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
