@@ -140,6 +140,12 @@ OAuth 重新授权使用 App / 浏览器流程，不把 refresh token 发给 Age
 Release workflows use the workflow and code at the tag's commit, not the current main
 branch. Keep an existing tag and its assets unchanged when recovering a failed run.
 
+**Check the tag before retrying.** The retry guards below apply only to tags
+whose release workflow includes [#106](https://github.com/majiayu000/rekey/pull/106).
+`v0.5.0-alpha.2` and `v0.5.0-alpha.3` predate those guards. Do not rerun
+their release jobs: check public visibility and any retained draft first.
+If a replacement is needed, use a new version and tag as described below.
+
 - If a check or fresh install fails before publication, an Actions retry may run
   publication in the new attempt only if no release or retained draft exists
   for that tag. Both public-download smoke jobs must use this publication.
