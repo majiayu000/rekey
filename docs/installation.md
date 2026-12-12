@@ -67,29 +67,37 @@ reported prerequisite; do not replace the signed daemon with a source binary.
 
 ## Linux download and user-owned installation
 
-After selecting a completed release as above:
+Start in an empty directory. Use the full tag of a completed release,
+including the leading `v`. This example uses the version covered by this guide.
 
 ```bash
+REKEY_VERSION='v0.5.0-alpha.3'
 REKEY_TARGET=x86_64-unknown-linux-gnu
+REKEY_ARCHIVE="rekey-${REKEY_VERSION}-${REKEY_TARGET}.tar.gz"
+REKEY_RELEASE_DIR="$PWD/${REKEY_ARCHIVE%.tar.gz}"
 gh release download "$REKEY_VERSION" --repo majiayu000/rekey \
-  --pattern "rekey-${REKEY_VERSION}-${REKEY_TARGET}.tar.gz" --pattern SHA256SUMS
-gh attestation verify "rekey-${REKEY_VERSION}-${REKEY_TARGET}.tar.gz" --repo majiayu000/rekey
-sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf "rekey-${REKEY_VERSION}-${REKEY_TARGET}.tar.gz"
-REKEY_RELEASE_DIR="$PWD/rekey-${REKEY_VERSION}-${REKEY_TARGET}"
-mkdir -p "$HOME/.local/bin"
+  --pattern "$REKEY_ARCHIVE" --pattern "$REKEY_ARCHIVE.sha256" &&
+gh attestation verify "$REKEY_ARCHIVE" --repo majiayu000/rekey &&
+sha256sum --check "$REKEY_ARCHIVE.sha256" &&
+tar -xzf "$REKEY_ARCHIVE" &&
+mkdir -p "$HOME/.local/bin" &&
 install -m 0755 "$REKEY_RELEASE_DIR/rekey" "$REKEY_RELEASE_DIR/rekeyd" \
   "$REKEY_RELEASE_DIR/rekey-mcp" "$REKEY_RELEASE_DIR/rekey-policy-sign" \
-  "$REKEY_RELEASE_DIR/rekey-approval-sign" "$HOME/.local/bin/"
-export PATH="$HOME/.local/bin:$PATH"
-rekey --version
+  "$REKEY_RELEASE_DIR/rekey-approval-sign" "$HOME/.local/bin/" &&
+export PATH="$HOME/.local/bin:$PATH" &&
+rekey --version &&
 rekeyd --version
+```
+
+Stop if any step failed. Confirm that `rekey` and `rekeyd` both report the
+selected version (without the leading `v`). For a new vault, run:
+
+```bash
 umask 077
 rekey init --mode team
 ```
 
-Both binaries must match the chosen release tag. Keep all five binaries
-alongside each other. Linux uses team mode and the external signing workflow;
+Keep all five binaries alongside each other. Linux uses team mode and the external signing workflow;
 the macOS personal signing/UI path is unavailable. Save the one-time recovery
 key separately. Losing both password and recovery key loses the vault.
 
