@@ -1,5 +1,7 @@
 # Rekey
 
+> **Stack note:** Focused on local credential isolation (no secret-read API) rather than multi-provider LLM routing. For an OpenAI-compatible Rust LLM gateway, start with [litellm-rs](https://github.com/majiayu000/litellm-rs).
+
 Rekey 把 API Key 留在你的电脑上。Agent（Claude Code、Codex 等）需要调用模型或服务时，请 Rekey 代为调用；Rekey 按你签署的规则放行，把结果交回 Agent。通过 Rekey 的接口，Agent 不会直接拿到 Key；返回结果只遮蔽 Key 的原值和支持的可逆编码形式，不覆盖任意编码、哈希或隐蔽信道（AWS、EKS、GitHub App 的临时凭据入口是显式开启的例外，会交出短期凭据）。
 
 执行前持久审计，返回时检查凭据反射：上游响应里出现 Key 的原值或支持的可逆编码形式会被遮蔽。检查只覆盖这些明确支持的表示，不能阻止所有数据外泄或授权范围内的误用；同一系统用户下的恶意程序也不在防护范围内。
